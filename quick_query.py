@@ -1,5 +1,5 @@
 """Quick Query v2 — fast answers without LLM calls.
-Handles: home status, room status, shift queries, AC/lights count.
+Handles: home status, room status, AC/lights count.
 """
 import httpx
 import logging
@@ -25,21 +25,6 @@ logger = logging.getLogger("quick_query")
 
 HA_URL = os.environ.get("HA_URL", "http://localhost:8123")
 HA_TOKEN = os.environ.get("HA_TOKEN", "")
-
-# Shift data (same as life_work.py)
-_SHIFT_PATTERN = ["صباحي", "صباحي", "عصري", "عصري", "ليلي", "ليلي", "إجازة", "إجازة"]
-_SHIFT_EMOJI = {"صباحي": "🌅", "عصري": "🌇", "ليلي": "🌙", "إجازة": "🏖"}
-_SHIFT_TIMES = {"صباحي": "7:00 AM - 3:00 PM", "عصري": "3:00 PM - 11:00 PM", "ليلي": "11:00 PM - 7:00 AM", "إجازة": "يوم إجازة"}
-_EPOCH = datetime(2024, 1, 4).date()
-_DAYS_AR = {0: "الاثنين", 1: "الثلاثاء", 2: "الأربعاء", 3: "الخميس", 4: "الجمعة", 5: "السبت", 6: "الأحد"}
-_H_MO = {1: "محرم", 2: "صفر", 3: "ربيع الأول", 4: "ربيع الثاني", 5: "جمادى الأولى", 6: "جمادى الثانية", 7: "رجب", 8: "شعبان", 9: "رمضان", 10: "شوال", 11: "ذو القعدة", 12: "ذو الحجة"}
-
-def _get_shift(d=None):
-    if d is None: d = datetime.now().date()
-    idx = (d - _EPOCH).days % 8
-    s = _SHIFT_PATTERN[idx]
-    pos = 1 if idx % 2 == 0 else 2
-    return s, _SHIFT_EMOJI[s], _SHIFT_TIMES[s], pos
 
 # Room name mapping for entity filtering
 ROOM_MAP = {
@@ -281,11 +266,8 @@ async def quick_answer(text: str):
         try:
             from calendar_engine import get_today_events
             from calendar_reporting import render_today
-            from life_work import get_shift
             from task_engine import task_stats, task_list
             parts = []
-            si = get_shift()
-            parts.append("👷 " + si.get("emoji","") + " " + si.get("shift","") + " " + si.get("times",""))
             cal = render_today(get_today_events())
             if cal: parts.append(cal)
             s = task_stats()
@@ -338,19 +320,6 @@ async def quick_answer(text: str):
         except Exception as e:
             return f"tasks error: {e}"
 
-    if re.search(r"فاضي امتى|وقتي الحر|فراغ امتى|free time|هل عندي وقت", t):
-        try:
-            from life_work import get_shift, get_week_schedule
-            from datetime import date
-            si = get_shift()
-            shift = si.get("shift", "")
-            times = si.get("times", "")
-            if shift in ("إجازة", "اليوم إجازة"):
-                return "🏖️ عندك إجازة اليوم 🎉"
-            return ("👷 \u0627\u0644\u064a\u0648\u0645 " + shift + " (" + times + ")\n\u0627\u0644\u0648\u0642\u062a \u0627\u0644\u062d\u0631 \u0628\u0639\u062f \u0627\u0646\u062a\u0647\u0627\u0621 \u0627\u0644\u0648\u0631\u062f\u064a\u0629")
-        except Exception as e:
-            return f"shift error: {e}"
-
     # Task done — "خلصت [keyword]" / "انتهيت من [keyword]" / "done [keyword]"
     _done_m = re.search(r"(خلصت|خلصنا|انتهيت من|انجزت|done|finished|completed)[ ]+(.+)", t)
     if _done_m:
@@ -392,7 +361,6 @@ async def quick_answer(text: str):
         cap = "اقدر اساعدك بـ:" + chr(10)
         cap += "🏠 التحكم بالبيت الذكي (أنوار، مكيفات، ستائر، أقفال)" + chr(10)
         cap += "📊 حالة الأجهزة والغرف" + chr(10)
-        cap += "📅 جدول الشفتات والدوام" + chr(10)
         cap += "🌤️ حالة الطقس" + chr(10)
         cap += "🧠 حفظ واسترجاع معلومات" + chr(10)
         cap += "🔧 أوامر النظام والصيانة" + chr(10)
@@ -475,8 +443,7 @@ async def quick_answer(text: str):
         import datetime as _dt
         _h = _dt.datetime.now().hour
         _tod = "صباح الخير" if 5 <= _h < 12 else "مساء الخير" if 12 <= _h < 21 else "هلا"
-        _s, _emoji, _times, _pos = _get_shift()
-        return f"{_tod} سالم! {_emoji} شفتك اليوم {_s}. شنو تبي اسويلك؟"
+        return f"{_tod} سالم! شنو تبي أسويلك؟"
 
     # 0c) Thanks — zero LLM
     if re.match(r"^(شكرا|مشكور|يعطيك العافية|ثانكس|thanks)$", t):
@@ -497,14 +464,6 @@ async def quick_answer(text: str):
     # 3) Lights count
     if re.search(r"كم ضوء|اضواء شغال|كم نور", t):
         return await _lights_count()
-
-    # 4) Shift queries (expanded — today/tomorrow/week/any shift mention)
-    if re.search(r"شفتي|دوامي|ورديتي|شفت|اجازة|اجازتي", t):
-        # Let LLM handle complex date questions (عيد, رمضان, هجري)
-        if re.search(r"عيد|رمضان|هجري|ميلادي", t):
-            pass  # fall through to LLM
-        else:
-            return _shift_answer(t)
 
     # 5) Room status
     for room_ar, room_keys in ROOM_MAP.items():
@@ -588,102 +547,6 @@ async def quick_answer(text: str):
 
     return None
 
-
-def _shift_answer(t):
-    """Smart shift answer with future lookup + Hijri."""
-    today = datetime.now().date()
-    
-    from hijridate import Gregorian as _Gregorian
-    def _fmt(d, label=""):
-        s, emoji, times, _pos = _get_shift(d)
-        dn = _DAYS_AR.get(d.weekday(), "")
-        _pn = 'أول' if _pos == 1 else 'ثاني'
-        _sn = {'صباحي':'صباحي','عصري':'عصري','ليلي':'ليلي','إجازة':'أوف'}.get(s, s)
-        line = f"{emoji} {label}{dn} {d.strftime('%Y-%m-%d')}: {_pn} {_sn}"
-        line += f"\n⏰ {times}"
-        try:
-            h = _Gregorian(d.year, d.month, d.day).to_hijri()
-            mn = _H_MO.get(h.month, str(h.month))
-            line += f"\n📅 {h.day} {mn} {h.year} هـ"
-        except:
-            pass
-        return line
-    
-    def _next(target):
-        for i in range(1, 16):
-            d = today + timedelta(days=i)
-            s, _, _, _ = _get_shift(d)
-            if s == target:
-                return d
-        return None
-    
-    # Hijri date shift lookup (Eid + last Ramadan)
-    try:
-        from hijridate import Hijri as _Hijri
-        _now_h = _Gregorian(today.year, today.month, today.day).to_hijri()
-        if ('اخر' in t or 'آخر' in t) and 'رمضان' in t:
-            _yr = _now_h.year if _now_h.month <= 9 else _now_h.year + 1
-            try: _tgt = _Hijri(_yr, 9, 30).to_gregorian()
-            except: _tgt = _Hijri(_yr, 9, 29).to_gregorian()
-            return _fmt(_tgt, 'آخر يوم رمضان: ')
-        if ('اول' in t or 'أول' in t) and 'عيد' in t:
-            _yr = _now_h.year if _now_h.month <= 10 else _now_h.year + 1
-            _tgt = _Hijri(_yr, 10, 1).to_gregorian()
-            return _fmt(_tgt, 'أول يوم العيد: ')
-    except Exception as _hijri_err:
-        import logging; logging.getLogger('master_ai').warning(f'Hijri lookup error: {_hijri_err}')
-    
-    # Smart Hijri date parser: '28 رمضان شنو دوامي' or 'أول شوال'
-    _hijri_months = {'محرم':1,'صفر':2,'ربيع الاول':3,'ربيع الثاني':4,'جمادى الاولى':5,'جمادى الثانية':6,'رجب':7,'شعبان':8,'رمضان':9,'شوال':10,'ذو القعدة':11,'ذو الحجة':12,'ذو الحجه':12}
-    import re as _re0
-    for _hm_name, _hm_num in _hijri_months.items():
-        if _hm_name in t:
-            _day_match = _re0.search(r'(\d{1,2})', t)
-            if _day_match:
-                try:
-                    from hijridate import Hijri as _H2
-                    _now_h2 = _Gregorian(today.year, today.month, today.day).to_hijri()
-                    _hday = int(_day_match.group(1))
-                    _hyr = _now_h2.year if _now_h2.month <= _hm_num else _now_h2.year + 1
-                    _htgt = _H2(_hyr, _hm_num, _hday).to_gregorian()
-                    return _fmt(_htgt, f'{_hday} {_hm_name}: ')
-                except: pass
-            break
-    
-    import re as _re
-    if _re.search(r"صباح|صبح", t) and _re.search(r"جاي|قادم|متى|اول", t):
-        d = _next("صباحي")
-        if d: return _fmt(d, "أول صباحي جاي: ")
-    if _re.search(r"عصر", t) and _re.search(r"جاي|قادم|متى|اول", t):
-        d = _next("عصري")
-        if d: return _fmt(d, "أول عصري جاي: ")
-    if _re.search(r"ليل", t) and _re.search(r"جاي|قادم|متى|اول", t):
-        d = _next("ليلي")
-        if d: return _fmt(d, "أول ليلي جاي: ")
-    if _re.search(r"اجاز|اوف", t):
-        d = _next("إجازة")
-        if d: return _fmt(d, "أول إجازة: ")
-    if "رمضان" in t:
-        return _fmt(today, "اليوم ")
-    if "باكر" in t or "غدا" in t or "باخر" in t:
-        d = today + timedelta(days=1)
-        return _fmt(d, "باكر ")
-    if "اسبوع" in t or "جدول" in t:
-        ls = ["📅 جدول الأسبوع:\n"]
-        for i in range(7):
-            d = today + timedelta(days=i)
-            s, emoji, _times, _pos = _get_shift(d)
-            dn = _DAYS_AR.get(d.weekday(), "")
-            mk = " ◀" if i == 0 else ""
-            try:
-                hh = _Gregorian(d.year, d.month, d.day).to_hijri()
-                mn = _H_MO.get(hh.month, str(hh.month))
-                hd = f" ({hh.day} {mn})"
-            except:
-                hd = ""
-            ls.append(f"{emoji} {dn} {d.day}/{d.month}{hd}: {s}{mk}")
-        return "\n".join(ls)
-    return _fmt(today, "اليوم ")
 
 async def _home_status():
     states = await _ha_states()

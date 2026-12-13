@@ -553,74 +553,11 @@ def _get_room_entities_for_query(text):
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # OWNER LIFE CONTEXT
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-_SHIFT_EPOCH = datetime(2024, 1, 4)
-_SHIFT_PATTERN = ["A", "A", "B", "B", "C", "C", "D", "D"]
-
 def get_owner_context() -> str:
-    """Build real-time life context for the system prompt.
-    
-    This is the KEY to making Opus a true personal assistant.
-    Instead of hardcoding behaviors, we give Opus the CONTEXT
-    and let it figure out the right behavior itself.
-    
-    Shift pattern AABBCCDD (epoch 2024-01-04):
-      A = morning shift (7:00-15:00)
-      B = afternoon shift (15:00-23:00)  
-      C = night shift (23:00-07:00)
-      D = day off
-    """
+    """Current time and retirement status without inferring availability."""
     now = datetime.now()
-    hour = now.hour
     day_name = ["الاثنين", "الثلاثاء", "الاربعاء", "الخميس", "الجمعة", "السبت", "الاحد"][now.weekday()]
-    days_since = (now - _SHIFT_EPOCH).days
-    shift = _SHIFT_PATTERN[days_since % len(_SHIFT_PATTERN)]
-    
-    # Tomorrow's shift
-    tmrw_shift = _SHIFT_PATTERN[(days_since + 1) % len(_SHIFT_PATTERN)]
-    shift_names = {"A": "صباحي", "B": "عصري", "C": "ليلي", "D": "إجازة"}
-    
-    # Location + status based on shift and hour
-    if shift == "A":
-        if 7 <= hour < 15:
-            location = "بالدوام"
-            status = "مشغول"
-        elif hour < 7:
-            location = "بالبيت"
-            status = "يستعد للدوام"
-        else:
-            location = "بالبيت"
-            status = "راجع من الدوام"
-    elif shift == "B":
-        if 15 <= hour < 23:
-            location = "بالدوام"
-            status = "مشغول"
-        elif hour < 15:
-            location = "بالبيت"
-            status = "فاضي الصبح"
-        else:
-            location = "بالبيت"
-            status = "راجع متأخر"
-    elif shift == "C":
-        if 23 <= hour or hour < 7:
-            location = "بالدوام"
-            status = "مشغول"
-        elif 7 <= hour < 14:
-            location = "بالبيت"
-            status = "نايم (راجع من الليل)"
-        else:
-            location = "بالبيت"
-            status = "يستعد للدوام"
-    else:  # D = off
-        location = "بالبيت"
-        status = "إجازة"
-    
-    return (
-        f"الوقت: {day_name} {now.strftime('%H:%M')} | "
-        f"الشفت: {shift_names[shift]} | "
-        f"باكر: {shift_names[tmrw_shift]} | "
-        f"{location} | {status}"
-    )
-
+    return f"الوقت: {day_name} {now.strftime('%H:%M')} | سالم متقاعد. لا يوجد جدول دوام حالي."
 
 def build_system_prompt():
     """Build system prompt: context-rich, behavior-minimal.
@@ -650,9 +587,9 @@ def build_system_prompt():
 
 {owner_ctx}
 
-أنت المساعد الشخصي لـ{owner} — Unit Controller, Shift A, KNPC MAB. عربي كويتي.
+أنت المساعد الشخصي لـ{owner}، عربي كويتي.
 دورك مو بس بيت ذكي — أنت تنفّذ كل شي: منزل/تداول/مواعيد/تخطيط/مشتريات/ايميلات.
-استخدم سياق الشفت والوقت عشان تفهم وينه ومزاجه بدون ما يشرحلك.
+لا تستنتج موقعه أو تفرغه من جدول عمل سابق.
 
 Tools: ha_get_state, ha_call_service, ssh_run, respond_text, http_request, memory_store, win_diagnostics, win_powershell, win_winget_install
 الستائر inverted: open=مفتوحة, closed=مسكّرة (نفس منطق الستائر العادية). entity_id: exact ID أو pattern مثل "climate.*" أو "sensor.*temp*" أو "*" للكل. استخدم exact IDs من Room Index أولاً.

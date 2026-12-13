@@ -46,7 +46,7 @@ def score_tool_call(tool_name, args, user_text=""):
             score = 0.6
     elif tool_name.startswith("memory_"):
         score = 0.9
-    elif tool_name in ("get_weather","get_shift","http_request"):
+    elif tool_name in ("get_weather","http_request"):
         score = 0.85
     else:
         score = 0.5

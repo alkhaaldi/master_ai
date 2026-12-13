@@ -95,7 +95,7 @@ def _make_tips() -> list:
     # --- HA tips ---
     tips.append(Tip(
         id="tip_report",
-        content="\U0001f4a1 /report يعطيك تقرير الصباح — الشفت + الطقس + حالة البيت",
+        content="\U0001f4a1 /report يعطيك تقرير الصباح — المواعيد + الطقس + حالة البيت",
         category="ha",
         cooldown_hours=48,
     ))

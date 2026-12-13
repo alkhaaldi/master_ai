@@ -200,15 +200,9 @@ async def ha_dashboard():
         data["degraded_info"] = bridge_degraded
     else:
         data["degraded_mode"] = "normal"
-    try:
-        from life_work import get_shift
-        from datetime import date as _d
-        st = get_shift(_d.today())
-        data["shift_today"] = st.get("shift", "?") + " " + st.get("emoji", "")
-        st2 = get_shift(_d.today() + timedelta(days=1))
-        data["shift_tomorrow"] = st2.get("shift", "?") + " " + st2.get("emoji", "")
-    except Exception:
-        data["shift_today"] = "?"; data["shift_tomorrow"] = "?"
+    from datetime import date as _d
+    # Keep empty compatibility fields for existing HA templates.
+    data["shift_today"] = ""; data["shift_tomorrow"] = ""
     try:
         from stock_radar import get_watchlist, get_recent_events, _get_config, get_daily_snapshot
         from tv_data import _is_market_open
@@ -362,10 +356,6 @@ async def ha_dashboard():
         parts = []
         if data.get("degraded_mode") not in ("normal", None):
             parts.append("\u26a0 " + str(data["degraded_mode"]))
-        sh = data.get("shift_today", "")
-        sh2 = data.get("shift_tomorrow", "")
-        if sh:
-            parts.append(sh + (" \u2192 " + sh2 if sh2 else ""))
         lo = data.get("home_lights_on", -1)
         ao = data.get("home_ac_on", -1)
         if lo >= 0:
@@ -1692,24 +1682,7 @@ async def ha_dashboard_extended():
     except Exception:
         data["memory_total"] = 0; data["memory_by_type"] = {}
 
-    # ── Shift Week Schedule ──
-    try:
-        from life_work import get_shift
-        from datetime import date as _d
-        week = []
-        day_names_ar = ["الإثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت","الأحد"]
-        for i in range(7):
-            d = _d.today() + timedelta(days=i)
-            s = get_shift(d)
-            week.append({
-                "day": day_names_ar[d.weekday()],
-                "date": str(d),
-                "shift": s.get("shift","?"),
-                "emoji": s.get("emoji","")
-            })
-        data["shift_week"] = week
-    except Exception:
-        data["shift_week"] = []
+    data["shift_week"] = []  # Compatibility with older HA templates.
 
     # ── Anomaly Count (from home_brain) ──
     try:

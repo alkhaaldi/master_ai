@@ -108,7 +108,7 @@ class TestEvents:
 class TestShift:
     def test_shift(self, client, auth_headers):
         r = client.get("/shift", headers=auth_headers)
-        assert r.status_code == 200
+        assert r.status_code == 410
 
     def test_daily_stats(self, client, auth_headers):
         # 410, not 200: daily_stats.py was deleted in 651b154 and the

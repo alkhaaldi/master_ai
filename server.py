@@ -246,13 +246,6 @@ except Exception as _e:
     logging.getLogger("master_ai").warning("life_health not loaded: %s", _e)
 
 try:
-    from life_work import handle_work_command, get_shift_display
-    LIFE_WORK_OK = True
-except Exception as _e:
-    LIFE_WORK_OK = False
-    logging.getLogger("master_ai").warning("life_work not loaded: %s", _e)
-
-try:
     from signal_review import review_signals, review_scheduler, init_review_schema, get_reviews_for_dashboard
     REVIEW_OK = True
 except Exception as _e:
@@ -278,7 +271,7 @@ def _log_cmd(text, route, source="", entity=""):
     if len(_router_cmd_log) > _ROUTER_CMD_MAX:
         _router_cmd_log.pop(0)
 
-_router_stats = {"chat": 0, "action": 0, "intent": 0, "followup": 0, "iterative": 0, "total": 0, "started_at": __import__("datetime").datetime.now().isoformat(), "unknown": 0, "life_stocks": 0, "life_expenses": 0, "life_health": 0, "life_work": 0, "template": 0, "template_errors": 0, "intent_matched": 0, "followup_resolved": 0, "action_routed": 0}
+_router_stats = {"chat": 0, "action": 0, "intent": 0, "followup": 0, "iterative": 0, "total": 0, "started_at": __import__("datetime").datetime.now().isoformat(), "unknown": 0, "life_stocks": 0, "life_expenses": 0, "life_health": 0, "template": 0, "template_errors": 0, "intent_matched": 0, "followup_resolved": 0, "action_routed": 0}
 
 # LLM response cache (simple exact-match, TTL 30min, max 50)
 _llm_cache = {}  # key=text_hash -> {"resp": str, "ts": float}
@@ -2625,7 +2618,6 @@ async def lifespan(app):
         asyncio.create_task(weather_alert_loop())
         asyncio.create_task(nightly_summary_scheduler())
         asyncio.create_task(morning_report_scheduler())
-        asyncio.create_task(shift_alert_loop())
         asyncio.create_task(entity_health_check_loop())
         if BRAIN_OK: asyncio.create_task(brain_snapshot_loop())
         if BRAIN_OK: asyncio.create_task(brain_weekly_insight())
@@ -4437,46 +4429,20 @@ async def stats_capture():
     )
 
 
-SHIFT_PATTERN = ["A", "A", "B", "B", "C", "C", "D", "D"]
-SHIFT_NAMES = {"A": "Morning ÃÂ¢ÃÂÃÂÃÂ¯ÃÂ¸ÃÂ", "B": "Afternoon ÃÂ°ÃÂÃÂÃÂ", "C": "Night ÃÂ°ÃÂÃÂÃÂ", "D": "Off ÃÂ°ÃÂÃÂÃÂ "}
-SHIFT_EPOCH = datetime(2024, 1, 4)
-
-
-@app.get("/shift")
-async def shift_info(date: str = Query(default=None)):
-    target = datetime.strptime(date, "%Y-%m-%d") if date else datetime.now()
-    days_since = (target - SHIFT_EPOCH).days
-    idx = days_since % len(SHIFT_PATTERN)
-    shift = SHIFT_PATTERN[idx]
-
-    # Build week schedule
-    week = []
-    for i in range(-3, 5):
-        d = target + timedelta(days=i)
-        di = (d - SHIFT_EPOCH).days % len(SHIFT_PATTERN)
-        s = SHIFT_PATTERN[di]
-        week.append({"date": d.strftime("%Y-%m-%d"), "shift": s, "name": SHIFT_NAMES[s],
-                      "is_today": i == 0})
-
-    return {
-        "date": target.strftime("%Y-%m-%d"),
-        "shift": shift, "name": SHIFT_NAMES[shift],
-        "week": week
-    }
 
 
 # ÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂ
 # CLAUDE CONTEXT ENDPOINT (for claude.ai integration)
 # ÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂÃÂ¢ÃÂÃÂ
 
+@app.get("/shift", include_in_schema=False)
+async def retired_shift_endpoint():
+    raise HTTPException(status_code=410, detail="Work shifts are retired")
+
+
 @app.get("/claude")
 async def claude_context():
     """Provides system context for Claude conversations."""
-    # Shift info
-    now = datetime.now()
-    days_since = (now - SHIFT_EPOCH).days
-    shift = SHIFT_PATTERN[days_since % len(SHIFT_PATTERN)]
-
     # Agent status
     agent_list = list(connected_agents.keys())
 
@@ -4493,7 +4459,6 @@ async def claude_context():
     context = {
         "system": f"Master AI v{VERSION}",
         "status": "operational",
-        "shift": {"current": shift, "name": SHIFT_NAMES[shift]},
         "agents": agent_list,
         "stats": {"total_requests": total_requests, "today": today_requests},
         "recent_tasks": recent_tasks,
@@ -4505,7 +4470,6 @@ async def claude_context():
             "ha_states": "GET /ha/states",
             "ssh": "POST /ssh/run {cmd}",
             "tasks": "GET /tasks | GET /tasks/{id} | POST /tasks",
-            "shift": "GET /shift",
             "health": "GET /health",
         },
         "capabilities": [
@@ -5364,7 +5328,7 @@ async def tg_handle_command(chat_id, text: str) -> str | None:
     if cmd == "/status":
         uptime = int(time.time() - START_TIME)
         h, m = divmod(uptime // 60, 60)
-        _mc = sum(1 for v in [TG_INTENT_OK, LIFE_ROUTER_OK, SMART_ROUTER_OK, BRAIN_AVAILABLE, TG_MORNING_OK, TG_ALERTS_OK, TG_REMIND_OK, DISCOVERY_OK, TG_SESSION_OK, TG_HOME_OK, TG_OPS_OK, LIFE_STOCKS_OK, LIFE_EXPENSES_OK, LIFE_HEALTH_OK, LIFE_WORK_OK] if v)
+        _mc = sum(1 for v in [TG_INTENT_OK, LIFE_ROUTER_OK, SMART_ROUTER_OK, BRAIN_AVAILABLE, TG_MORNING_OK, TG_ALERTS_OK, TG_REMIND_OK, DISCOVERY_OK, TG_SESSION_OK, TG_HOME_OK, TG_OPS_OK, LIFE_STOCKS_OK, LIFE_EXPENSES_OK, LIFE_HEALTH_OK] if v)
         _t = _router_stats.get("total", 0)
         return chr(10).join([f'✅ Master AI v{VERSION}', f'⭐ Uptime: {h}h {m}m', f'🔧 Plugins: {len(PLUGIN_REGISTRY._plugins)} | ✅ {_mc}/15', f'💬 Msgs: {_t}'])
 
@@ -5380,11 +5344,10 @@ async def tg_handle_command(chat_id, text: str) -> str | None:
         _unk = _router_stats.get("unknown", 0)
         _stocks = _router_stats.get("life_stocks", 0)
         _exp = _router_stats.get("life_expenses", 0)
-        _work = _router_stats.get("life_work", 0)
         _lhealth = _router_stats.get("life_health", 0)
         _qq = _router_stats.get("quick_query", 0)
         _cache = _router_stats.get("cache_hit", 0)
-        _saved = _greet + _intent + _stocks + _exp + _work + _lhealth + _qq + _cache
+        _saved = _greet + _intent + _stocks + _exp + _lhealth + _qq + _cache
         _pct = round(_saved / _t * 100) if _t > 0 else 0
         _m_ok = lambda v: "\u2705" if v else "\u274c"
         _lines = [
@@ -5401,7 +5364,6 @@ async def tg_handle_command(chat_id, text: str) -> str | None:
             f"",
             f"\U0001f3e0 Life:",
             f"  \U0001f4c8 Stocks: {_stocks} | \U0001f4b0 Exp: {_exp}",
-            f"  \U0001f477 Work: {_work} | \U0001f3e5 Health: {_lhealth}",
             f"",
             f"\U0001f4a1 Saved: {_saved}/{_t} ({_pct}%)",
             f"",
@@ -5673,7 +5635,7 @@ async def tg_handle_command(chat_id, text: str) -> str | None:
             errs = diag.get("errors_last_hour", 0)
             _up = int(time.time() - START_TIME)
             _h2, _m2 = divmod(_up // 60, 60)
-            _mc2 = sum(1 for v in [TG_INTENT_OK, LIFE_ROUTER_OK, SMART_ROUTER_OK, BRAIN_AVAILABLE, TG_MORNING_OK, TG_ALERTS_OK, TG_REMIND_OK, DISCOVERY_OK, TG_SESSION_OK, TG_HOME_OK, TG_OPS_OK, LIFE_STOCKS_OK, LIFE_EXPENSES_OK, LIFE_HEALTH_OK, LIFE_WORK_OK] if v)
+            _mc2 = sum(1 for v in [TG_INTENT_OK, LIFE_ROUTER_OK, SMART_ROUTER_OK, BRAIN_AVAILABLE, TG_MORNING_OK, TG_ALERTS_OK, TG_REMIND_OK, DISCOVERY_OK, TG_SESSION_OK, TG_HOME_OK, TG_OPS_OK, LIFE_STOCKS_OK, LIFE_EXPENSES_OK, LIFE_HEALTH_OK] if v)
             _t2 = _router_stats.get("total", 0)
             import os as _os2
             _lkb = round(_os2.path.getsize("server.log") / 1024) if _os2.path.exists("server.log") else 0
@@ -5700,7 +5662,7 @@ async def tg_handle_command(chat_id, text: str) -> str | None:
             _intent = _router_stats.get("intent", 0)
             _unk = _router_stats.get("unknown", 0)
             _fup = _router_stats.get("followup", 0)
-            _ls = _router_stats.get("life_stocks", 0) + _router_stats.get("life_expenses", 0) + _router_stats.get("life_health", 0) + _router_stats.get("life_work", 0)
+            _ls = _router_stats.get("life_stocks", 0) + _router_stats.get("life_expenses", 0) + _router_stats.get("life_health", 0)
             _qq = _router_stats.get("quick_query", 0)
             _cache = _router_stats.get("cache_hit", 0)
             _saved = _greet + _intent + _ls + _qq + _cache
@@ -5727,7 +5689,7 @@ async def tg_handle_command(chat_id, text: str) -> str | None:
                 _db_mb = round(_os3.path.getsize("data/audit.db") / 1024 / 1024, 1)
             except Exception:
                 pass
-            _mc = sum(1 for v in [TG_INTENT_OK, LIFE_ROUTER_OK, SMART_ROUTER_OK, BRAIN_AVAILABLE, TG_MORNING_OK, TG_ALERTS_OK, TG_REMIND_OK, DISCOVERY_OK, TG_SESSION_OK, TG_HOME_OK, TG_OPS_OK, LIFE_STOCKS_OK, LIFE_EXPENSES_OK, LIFE_HEALTH_OK, LIFE_WORK_OK] if v)
+            _mc = sum(1 for v in [TG_INTENT_OK, LIFE_ROUTER_OK, SMART_ROUTER_OK, BRAIN_AVAILABLE, TG_MORNING_OK, TG_ALERTS_OK, TG_REMIND_OK, DISCOVERY_OK, TG_SESSION_OK, TG_HOME_OK, TG_OPS_OK, LIFE_STOCKS_OK, LIFE_EXPENSES_OK, LIFE_HEALTH_OK] if v)
             _lines = [
                 f"\U0001f4cb Daily Summary",
                 f"",
@@ -5765,7 +5727,6 @@ async def tg_handle_command(chat_id, text: str) -> str | None:
             await tg_send_inline(chat_id, "\U0001f3e0 *\u0627\u0644\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629*", buttons, columns=2)
         else:
             buttons = [
-                {"text": "\U0001f4c5 \u0627\u0644\u0634\u0641\u062a", "callback_data": "cmd:shift"},
                 {"text": "\U0001f4c6 \u0627\u0644\u0623\u0633\u0628\u0648\u0639", "callback_data": "cmd:week"},
                 {"text": "\U0001f4b0 \u0627\u0644\u0623\u0633\u0647\u0645", "callback_data": "cmd:stocks"},
                 {"text": "\U0001f4cb \u0645\u0644\u062e\u0635", "callback_data": "cmd:summary"},
@@ -6026,7 +5987,6 @@ async def tg_handle_command(chat_id, text: str) -> str | None:
     if cmd == "/me":
         try:
             import asyncio, time as _time
-            from life_work import get_shift
             from task_engine import task_stats, task_list
             parts = []
 
@@ -6037,15 +5997,6 @@ async def tg_handle_command(chat_id, text: str) -> str | None:
                       else "🌙 السلام عليكم")
             parts.append(_greet + " بو خليفة")
             parts.append("")
-
-            # Shift today
-            try:
-                si = get_shift()
-                if isinstance(si, dict):
-                    parts.append("👷 " + si.get("emoji","") + " " + si.get("shift","") + " " + si.get("times",""))
-                else:
-                    parts.append("👷 " + str(si))
-            except Exception: pass
 
             # Tasks
             try:
@@ -6082,20 +6033,11 @@ async def tg_handle_command(chat_id, text: str) -> str | None:
         try:
             import asyncio
             from datetime import date as _date
-            from life_work import get_shift
             from task_engine import task_list, task_stats
             from calendar_engine import get_today_events
             from calendar_reporting import render_morning_calendar_section
 
             parts = []
-
-            # Shift
-            try:
-                shift_info = get_shift()
-                shift_name = shift_info.get("emoji","") + " " + shift_info.get("shift","") + " " + shift_info.get("times","")
-                parts.append("👷 *الوردية:* " + shift_name)
-            except Exception:
-                pass
 
             # Tasks today + overdue
             try:
@@ -6539,29 +6481,10 @@ async def tg_handle_command(chat_id, text: str) -> str | None:
 
     if cmd == "/menu":
         NL = chr(10)
-        return f"\U0001f3e0 Master AI Menu{NL}{NL}\U0001f4c5 /today /tomorrow /me /life{NL}\U0001f4cb /tasks /inbox /week_summary{NL}\U0001f465 /contacts /occasions{NL}\U0001f4f0 /news{NL}\U0001f4b0 /expenses /spent{NL}\U0001f4aa /health_log /health_summary /health_streak{NL}\U0001f4c8 /trade /trades /trade_review{NL}\U0001f4e1 /tv_watchlist /tv_add /tv_last /tv_summary{NL}{NL}\u2699\ufe0f /stats /shift /weather /rooms /brain"
+        return f"\U0001f3e0 Master AI Menu{NL}{NL}\U0001f4c5 /today /tomorrow /me /life{NL}\U0001f4cb /tasks /inbox /week_summary{NL}\U0001f465 /contacts /occasions{NL}\U0001f4f0 /news{NL}\U0001f4b0 /expenses /spent{NL}\U0001f4aa /health_log /health_summary /health_streak{NL}\U0001f4c8 /trade /trades /trade_review{NL}\U0001f4e1 /tv_watchlist /tv_add /tv_last /tv_summary{NL}{NL}\u2699\ufe0f /stats /week /weather /rooms /brain"
 
     if cmd == "/shift" or cmd.startswith("/shift "):
-        if LIFE_WORK_OK:
-            try:
-                args = text.strip().split(None, 1)
-                if len(args) > 1:
-                    _wr = handle_work_command(args[1])
-                else:
-                    _wr = get_shift_display()
-                return _wr or "no data"
-            except Exception as e:
-                return f"error: {e}"
-        return "life_work not loaded"
-
-    if cmd == "/schedule" or cmd == "/week":
-        if LIFE_WORK_OK:
-            try:
-                from life_work import get_week_schedule
-                return get_week_schedule() or "no schedule"
-            except Exception as e:
-                return f"error: {e}"
-        return "life_work not loaded"
+        return "تم إيقاف جدول الدوام القديم. لمواعيدك استخدم /week."
 
     if cmd.startswith("/expense") and not cmd.startswith("/expenses"):
         if LIFE_EXPENSES_OK:
@@ -6623,7 +6546,7 @@ async def tg_handle_command(chat_id, text: str) -> str | None:
             "\U0001f3e0 *\u0627\u0644\u0628\u064a\u062a:*",
             "/lights /temp /rooms /scenes /locks /media /find", "",
             "\U0001f4c5 *\u0627\u0644\u062d\u064a\u0627\u0629:*",
-            "/shift /week /weather /morning", "",
+            "/week /weather /morning", "",
             "\U0001f4b0 *\u0627\u0644\u0645\u0627\u0644:*",
             "/stocks /price /expense /expenses", "",
             "\U0001f4e1 *\u0627\u0644\u0631\u0627\u062f\u0627\u0631:*",
@@ -6681,13 +6604,7 @@ async def tg_handle_command(chat_id, text: str) -> str | None:
             events = get_today_events()
             from calendar_reporting import render_today
             cal_text = render_today(events)
-            # v8: add shift + tasks
             parts = []
-            try:
-                from life_work import get_shift
-                si = get_shift()
-                parts.append("👷 " + si.get("emoji","") + " " + si.get("shift","") + " " + si.get("times",""))
-            except Exception: pass
             if cal_text:
                 parts.append(cal_text)
             try:
@@ -6711,12 +6628,6 @@ async def tg_handle_command(chat_id, text: str) -> str | None:
             from calendar_reporting import render_tomorrow
             cal_text = render_tomorrow(events)
             parts = []
-            try:
-                from life_work import get_shift
-                from datetime import date, timedelta
-                si = get_shift(date.today() + timedelta(days=1))
-                parts.append("👷 باجر: " + si.get("emoji","") + " " + si.get("shift","") + " " + si.get("times",""))
-            except Exception: pass
             if cal_text:
                 parts.append(cal_text)
             try:
@@ -6733,7 +6644,7 @@ async def tg_handle_command(chat_id, text: str) -> str | None:
         except Exception as e:
             return f"calendar error: {e}"
 
-    if cmd == "/weekcal":
+    if cmd in ("/weekcal", "/week", "/schedule"):
         try:
             from calendar_engine import get_week_events
             events = get_week_events()
@@ -7823,25 +7734,6 @@ async def _tg_handle_message_core(chat_id, text: str, user: dict):
                     await tg_send(chat_id, _health_result, parse_mode="Markdown")
                     return
 
-            elif _life_domain == "work" and False:  # DISABLED v7.0 — chat_v7 handles shift with get_shift tool
-                # Bypass complex Eid/date queries to chat_v7 (LLM is smarter)
-                _complex = re.search(r"رابع|ثاني|ثالث|خامس|أيام العيد|ايام العيد|جدول العيد|كل أيام|كل ايام|و الا|ولا ثاني|اول و الا", text)
-                if _complex:
-                    logger.info(f"Life router: work bypass (complex Eid query) -> chat_v7")
-                    pass  # fall through to chat_v7
-                else:
-                    logger.info(f"Life router: work -> handle_work_command")
-                    _router_stats["life_work"] = _router_stats.get("life_work", 0) + 1
-                    _router_stats["total"] += 1
-                    _log_cmd(text, "life_work", source="life_router")
-                    try:
-                        _work_result = handle_work_command(text)
-                    except Exception:
-                        _work_result = get_shift_display()
-                    if _work_result:
-                        await tg_send(chat_id, _work_result, parse_mode="Markdown")
-                        return
-
         except Exception as e:
             logger.error(f"Life router error: {e}")
 
@@ -7857,19 +7749,11 @@ async def _tg_handle_message_core(chat_id, text: str, user: dict):
             import random as _rnd
             _h = datetime.now().hour
             _tod = "\u0635\u0628\u0627\u062d \u0627\u0644\u062e\u064a\u0631" if 5 <= _h < 12 else "\u0645\u0633\u0627\u0621 \u0627\u0644\u062e\u064a\u0631" if 12 <= _h < 21 else "\u062a\u0633\u0647\u0631 \u0639\u0644\u0649 \u062e\u064a\u0631"
-            _shift_txt = ""
-            if LIFE_WORK_OK:
-                try:
-                    from life_work import get_shift
-                    _sh = get_shift()["shift"]
-                    _shift_txt = f" ({_sh})"
-                except Exception:
-                    pass
             _greetings = [
-                f"\u0647\u0644\u0627 \u0628\u0648 \u062e\u0644\u064a\u0641\u0629! {_tod} \U0001f44b{_shift_txt}",
-                f"\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u064a\u0643\u0645! \u0634\u0646\u0648 \u062a\u0628\u064a\u061f \U0001f60a{_shift_txt}",
-                f"\u0623\u0647\u0644\u064a\u0646 \u0628\u0648 \u062e\u0644\u064a\u0641\u0629! \u062a\u0623\u0645\u0631 \U0001f3e0{_shift_txt}",
-                f"\u064a\u0627 \u0647\u0644\u0627! \u062e\u0644 \u0623\u0633\u0627\u0639\u062f\u0643 \U0001f4aa{_shift_txt}",
+                f"\u0647\u0644\u0627 \u0628\u0648 \u062e\u0644\u064a\u0641\u0629! {_tod} \U0001f44b",
+                f"\u0627\u0644\u0633\u0644\u0627\u0645 \u0639\u0644\u064a\u0643\u0645! \u0634\u0646\u0648 \u062a\u0628\u064a\u061f \U0001f60a",
+                f"\u0623\u0647\u0644\u064a\u0646 \u0628\u0648 \u062e\u0644\u064a\u0641\u0629! \u062a\u0623\u0645\u0631 \U0001f3e0",
+                f"\u064a\u0627 \u0647\u0644\u0627! \u062e\u0644 \u0623\u0633\u0627\u0639\u062f\u0643 \U0001f4aa",
             ]
             _router_stats["greeting"] = _router_stats.get("greeting", 0) + 1
             await tg_send(chat_id, _rnd.choice(_greetings))
@@ -8255,7 +8139,6 @@ async def tg_stats():
             "stocks": LIFE_STOCKS_OK,
             "expenses": LIFE_EXPENSES_OK,
             "health": LIFE_HEALTH_OK,
-            "work": LIFE_WORK_OK,
         },
         "last_commands": _router_cmd_log[-10:] if _router_cmd_log else [],
         "version": VERSION,
@@ -8390,70 +8273,12 @@ async def stats_save_loop():
             logger.debug(f"Stats saved: total=0")
 
 
-async def shift_alert_loop():
-    """Send shift reminders: 1h before shift start + day-before if shift type changes."""
-    if not LIFE_WORK_OK:
-        logger.info("Shift alert: life_work not loaded, skipping")
-        return
-    logger.info("Shift alert loop started")
-    from life_work import get_shift, SHIFT_EMOJI
-    _last_notified_date = None
-    while True:
-        try:
-            now = datetime.now()
-            today = get_shift(now.date())
-            tomorrow = get_shift(now.date() + timedelta(days=1))
-            shift = today["shift"]
-            t_shift = tomorrow["shift"]
-            _chat = ADMIN_TELEGRAM_ID or "669769765"
-
-            # 1) Pre-shift reminder (1h before)
-            hour = now.hour
-            should_remind = False
-            if shift == "\u0635\u0628\u0627\u062d\u064a" and hour == 6 and now.minute < 15:
-                should_remind = True
-            elif shift == "\u0639\u0635\u0631\u064a" and hour == 14 and now.minute < 15:
-                should_remind = True
-            elif shift == "\u0644\u064a\u0644\u064a" and hour == 22 and now.minute < 15:
-                should_remind = True
-
-            if should_remind and _last_notified_date != f"{now.date()}-pre":
-                msg = f"{SHIFT_EMOJI[shift]} \u062a\u0630\u0643\u064a\u0631: \u0634\u0641\u062a\u0643 \u0627\u0644{shift} \u064a\u0628\u062f\u0623 \u0628\u0639\u062f \u0633\u0627\u0639\u0629\n{today['times']}"
-                try:
-                    await tg_send(_chat, msg)
-                    _last_notified_date = f"{now.date()}-pre"
-                    logger.info(f"Shift pre-alert sent: {shift}")
-                except Exception as e:
-                    logger.error(f"Shift pre-alert error: {e}")
-
-            # 2) Tomorrow shift change alert (at 9 PM)
-            if hour == 21 and now.minute < 15 and shift != t_shift and _last_notified_date != f"{now.date()}-tmrw":
-                msg = f"{SHIFT_EMOJI[t_shift]} \u0628\u0627\u0643\u0631: {t_shift} ({tomorrow['times']})"
-                if t_shift == "\u0625\u062c\u0627\u0632\u0629":
-                    msg += "\n\U0001f389 \u0627\u0633\u062a\u0645\u062a\u0639 \u0628\u0625\u062c\u0627\u0632\u062a\u0643!"
-                try:
-                    await tg_send(_chat, msg)
-                    _last_notified_date = f"{now.date()}-tmrw"
-                    logger.info(f"Shift tomorrow alert sent: {t_shift}")
-                except Exception as e:
-                    logger.error(f"Shift tomorrow alert error: {e}")
-
-        except Exception as e:
-            logger.error(f"Shift alert loop error: {e}")
-        await asyncio.sleep(900)  # check every 15 min
-
 async def brain_snapshot_loop():
     """Take HA snapshot every 5 min for pattern learning."""
     await asyncio.sleep(30)
     while True:
         try:
-            _bshift = ''
-            if LIFE_WORK_OK:
-                try:
-                    from life_work import get_shift as _bgs
-                    _bshift = _bgs(datetime.now().date()).get('shift', '')
-                except: pass
-            result = await take_snapshot(_bshift)
+            result = await take_snapshot()
             _changes = result.get("changes", 0)
             if _changes >= 5:
                 logger.info(f"Brain: {_changes} changes")
@@ -8639,7 +8464,7 @@ async def nightly_summary_scheduler():
             _unk = _router_stats.get("unknown", 0)
             _fup = _router_stats.get("followup", 0)
             _cache = _router_stats.get("cache_hit", 0)
-            _ls = _router_stats.get("life_stocks", 0) + _router_stats.get("life_expenses", 0) + _router_stats.get("life_health", 0) + _router_stats.get("life_work", 0)
+            _ls = _router_stats.get("life_stocks", 0) + _router_stats.get("life_expenses", 0) + _router_stats.get("life_health", 0)
             _saved = _greet + _intent + _ls + _qq + _cache
             _pct = round(_saved / _t * 100) if _t > 0 else 0
             _errs = 0
@@ -8648,15 +8473,6 @@ async def nightly_summary_scheduler():
                     _errs = sum(1 for l in _lf if "ERROR" in l)
             except Exception:
                 pass
-            # Shift tomorrow
-            _tmrw = ""
-            if LIFE_WORK_OK:
-                try:
-                    from life_work import get_shift, SHIFT_EMOJI
-                    _ts = get_shift(datetime.now().date() + timedelta(days=1))
-                    _tmrw = f"\n\n{SHIFT_EMOJI[_ts['shift']]} \u0628\u0627\u0643\u0631: {_ts['shift']} ({_ts['times']})"
-                except Exception:
-                    pass
             _msg = chr(10).join([
                 "\U0001f319 \u0645\u0644\u062e\u0635 \u0627\u0644\u064a\u0648\u0645:",
                 f"",
@@ -8670,7 +8486,7 @@ async def nightly_summary_scheduler():
             f"\u26a1 Quick Query: {_qq} | \U0001f4be Cache: {_cache}",
             f"\u23f1 Avg response: {round(sum(_response_times)/len(_response_times),1) if _response_times else 0}s ({len(_response_times)} msgs)",
                 f"\u26a0\ufe0f Errors: {_errs}",
-            ]) + _tmrw
+            ])
             # --- Append Brain Digest INTO nightly summary (instead of separate TG msg) ---
             if BRAIN_OK:
                 try:

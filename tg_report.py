@@ -18,13 +18,6 @@ async def generate_daily_report(router_stats, response_times, modules):
     parts.append(f"\U0001f4ca *\u062a\u0642\u0631\u064a\u0631 {day_name} {now.strftime('%m/%d')} - {now.strftime('%H:%M')}*")
     parts.append("")
 
-    # Shift
-    try:
-        from life_work import get_shift
-        s = get_shift(now.date())
-        parts.append(f"\U0001f477 {s['emoji']} {s['shift']} ({s['times']})")
-    except Exception:
-        pass
 
     # Weather
     try:

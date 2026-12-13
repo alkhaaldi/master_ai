@@ -56,7 +56,7 @@ except ImportError:
 
 # Smart tools enrichment
 try:
-    from smart_tools import enrich_ha_state, enrich_shift_result, summarize_tool_result
+    from smart_tools import enrich_ha_state, summarize_tool_result
     _SMART_TOOLS = True
 except ImportError:
     _SMART_TOOLS = False
@@ -152,11 +152,10 @@ RULES:
 TOOL RULES:
 - ha_get_state: use wildcards (climate.*, light.*) or entity_id
 - ha_call_service: provide entity_id, domain, service. For scenes use scene domain + turn_on
-- get_shift: date format YYYY-MM-DD. No date=today. Returns shift letter + timing
 - get_stock_price: Get real-time KSE stock price. Use Arabic names: كلينينق, بيتك, زين, بوبيان etc
 - analyze_stock: Full technical analysis (RSI, EMA, VWAP, MACD, S/R, trend, verdict). Use for "شرايك بسهم X" or "حلل X"
 - get_trading_advice: AI advisor opinion with entry/exit/SL. Combines analysis + user strategies. Use for "نصيحتك عن X"
-- calendar_list_events: range_type=today/tomorrow/week. Shows events from Google Calendar with shift conflicts
+- calendar_list_events: range_type=today/tomorrow/week. Shows events from Google Calendar.
 - calendar_create_event: Create event in Google Calendar. title+start_iso+end_iso (ISO: 2026-03-20T19:00:00). You ARE connected to Google Calendar
 - calendar_delete_event: Delete event by title_search. Searches upcoming week events
 - task_list: List user tasks (personal+work). Filter by status/category/due_today/due_overdue
@@ -197,7 +196,7 @@ ALIASES:
 DATES (Kuwaiti):
 - اليوم=today | باجر=tomorrow | عقب باجر=day after | أمس=yesterday | أول أمس=2 days ago
 - الحين/هسه=now | هالأسبوع=this week | الياي=next
-- Calculate Gregorian dates yourself, then call get_shift. Never ask "which date?"
+- Calculate Gregorian dates and use calendar tools for appointments. The owner retired and has no current work roster; do not infer availability from any historical shift.
 
 ISLAMIC DATES:
 {islamic_dates}
@@ -236,7 +235,6 @@ _OPUS_PATTERNS = [
 _SONNET_PATTERNS = [
     _model_re.compile(r"(?:شغل|طفي|سكر|افتح|شغللي|طفي|فعل|عطل)", _model_re.I),
     _model_re.compile(r"(?:مرحبا|هلا|السلام|صباح|مساء)", _model_re.I),
-    _model_re.compile(r"(?:دوامي|ورديتي|شفتي|شفت|اجازة|اجازتي)", _model_re.I),
     _model_re.compile(r"(?:كم يوم|كم باقي|متى اجازتي)", _model_re.I),
     _model_re.compile(r"(?:حالة|حرارة|أنوار|ستاير|ستائر|أجهزة|مكيف)", _model_re.I),
 ]
@@ -321,17 +319,6 @@ TOOLS = [
         "input_schema": {
             "type": "object",
             "properties": {}
-        }
-    },
-    {
-        "name": "get_shift",
-        "description": "Get work shift schedule for Salem (Unit 114 Hydrocracker, KNPC). Pattern: AABBCCDD. Returns current shift or for a date.",
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "date": {"type": "string", "description": "YYYY-MM-DD format. Empty=today."},
-                "date_end": {"type": "string", "description": "YYYY-MM-DD end date for range query."}
-            }
         }
     }
     ,{"name": "get_system_info", "description": "Get RPi system info.", "input_schema": {"type": "object", "properties": {}}}
@@ -545,30 +532,6 @@ async def execute_tool(name, args, executors):
                     resp = await c.get("https://api.open-meteo.com/v1/forecast?latitude=29.3759&longitude=47.9774&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&timezone=Asia/Kuwait")
                     w = resp.json().get("current", {})
                     return json.dumps({"temp": w.get("temperature_2m"), "humidity": w.get("relative_humidity_2m"), "wind_kmh": w.get("wind_speed_10m"), "code": w.get("weather_code")}, ensure_ascii=False)
-            except Exception as e:
-                return json.dumps({"error": str(e)})
-        elif name == "get_shift":
-            try:
-                from life_work import get_shift_display, get_shift
-                from datetime import date, timedelta
-                d_start = None
-                if args.get("date"):
-                    p = args["date"].split("-")
-                    d_start = date(int(p[0]), int(p[1]), int(p[2]))
-                if args.get("date_end"):
-                    p2 = args["date_end"].split("-")
-                    d_end = date(int(p2[0]), int(p2[1]), int(p2[2]))
-                    results = []
-                    d = d_start or date.today()
-                    while d <= d_end:
-                        s = get_shift(d)
-                        wd = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"][d.weekday()]
-                        results.append({"date": str(d), "day": wd, "shift": s["shift"], "position": s.get("position","")})
-                        d += timedelta(days=1)
-                    return json.dumps(results, ensure_ascii=False, default=str)
-                result = get_shift_display(d_start)
-                result = enrich_shift_result(result) if _SMART_TOOLS else result
-                return json.dumps(result, ensure_ascii=False, default=str)
             except Exception as e:
                 return json.dumps({"error": str(e)})
         # Structured Memory tools

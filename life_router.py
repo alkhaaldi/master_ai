@@ -29,15 +29,6 @@ EXPENSE_WORDS = [
     "فاتورة", "اشتراك",
 ]
 
-WORK_WORDS = [
-    "اوفرتايم", "overtime", "اجازة", "اجازتي", "صباحي", "عصري", "ليلي", "جدولي",
-    "شفتي", "شفت", "دوام", "دوامي", "جدول",
-    "OT", "أوفرتايم", "اوتي", "overtime",
-    "إجازة", "اجازة", "leave", "مرضية", "sick",
-    "Unit 114", "الشفت", "شفتات",
-    "هيدروكراكر", "hydrocracker",
-]
-
 HEALTH_WORDS = [
     "وزني", "الوزن", "وزن",
     "مشيت", "جريت", "جيم", "gym", "تمرين", "رياضة",
@@ -70,11 +61,6 @@ def detect_life_domain(text: str) -> str:
     if words_set & SMART_HOME_OVERRIDE:
         return None
 
-    # Phrase shortcuts
-    WORK_PHRASES = ["اول ليل", "ثاني ليل", "اول صباح", "ثاني صباح", "اول عصر", "ثاني عصر", "اول و لا ثاني", "أول ولا ثاني"]
-    if any(p in text for p in WORK_PHRASES):
-        return "work"
-
     def _score(keywords):
         score = 0
         for kw in keywords:
@@ -93,13 +79,12 @@ def detect_life_domain(text: str) -> str:
     scores = {
         "stocks": _score(STOCK_WORDS),
         "expenses": _score(EXPENSE_WORDS),
-        "work": _score(WORK_WORDS),
         "health": _score(HEALTH_WORDS),
     }
     best = max(scores, key=scores.get)
 
     # Domain-specific thresholds (stocks=1, others=2)
-    _thresholds = {"stocks": 1, "expenses": 1, "work": 1, "health": 1}
+    _thresholds = {"stocks": 1, "expenses": 1, "health": 1}
     if scores[best] >= _thresholds.get(best, 2):
         logger.info(f"ROUTE life: '{text_lower[:40]}' -> {best} (score={scores[best]})")
         return best

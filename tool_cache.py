@@ -16,7 +16,6 @@ _cache = {}
 CACHE_TTL = {
     "ha_get_state": 30,
     "get_weather": 300,
-    "get_shift": 3600,
     "get_system_info": 60,
     "memory_search": 120,
     "structured_memory_search": 120,
@@ -24,7 +23,7 @@ CACHE_TTL = {
 
 CACHEABLE_TOOLS = set(CACHE_TTL.keys())
 PARALLELIZABLE_TOOLS = {
-    "ha_get_state", "get_weather", "get_shift", "get_system_info",
+    "ha_get_state", "get_weather", "get_system_info",
     "memory_search", "structured_memory_search",
 }
 

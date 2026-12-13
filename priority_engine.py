@@ -229,31 +229,6 @@ def _pe_extract_calendar(dash, extended):
             })
             break
 
-    shift = dash.get("shift_today", "")
-    if shift:
-        shift_name = shift.split()[0] if shift else ""
-        shift_starts = {"صباحي": 6, "عصري": 14, "ليلي": 22}
-        start_hour = shift_starts.get(shift_name)
-        if start_hour is not None:
-            shift_start = now.replace(hour=start_hour, minute=0, second=0, microsecond=0)
-            if shift_start < now:
-                shift_start += timedelta(days=1)
-            hours_until = (shift_start - now).total_seconds() / 3600
-            if 0 < hours_until <= 4:
-                hu = round(hours_until, 1)
-                candidates.append({
-                    "id": f"shift_{ds}", "domain": "calendar", "type": "shift_soon",
-                    "title": f"شفت {shift_name} خلال {hu} ساعة",
-                    "reason": f"الشفت القادم: {shift}",
-                    "why_now": "وقت التحضير",
-                    "severity": "medium", "priority_score": 55 + int((4 - hours_until) * 5),
-                    "action_label": "راجع الشفت",
-                    "action_target": "/master-ai/sub-calendar-tasks", "status": "info",
-                    "freshness_minutes": 0,
-                    "source": {"endpoint": "/dashboard", "field": "shift_today"},
-                    "meta": {"shift": shift_name, "hours_until": hu}
-                })
-
     return candidates
 
 
@@ -501,15 +476,6 @@ _ACTION_TEMPLATES = {
         "primary_target": "/master-ai/sub-calendar-tasks",
         "recommendation": "شيك التفاصيل وحضّر اللي تحتاجه مقدماً.",
     },
-    "shift_soon": {
-        "verb": "\u0627\u0633\u062a\u0639\u062f \u0644\u0640",
-        "headline": "\u0627\u0633\u062a\u0639\u062f \u0644\u0644\u0634\u0641\u062a \u0627\u0644{shift}",
-        "why_now": "\u064a\u0628\u062f\u0623 \u062e\u0644\u0627\u0644 {hours} \u0633\u0627\u0639\u0629",
-        "consequence": "",
-        "primary_label": "\u0627\u0641\u062a\u062d \u0627\u0644\u062c\u062f\u0648\u0644",
-        "primary_target": "/master-ai/sub-calendar-tasks",
-        "recommendation": "حضّر أغراضك للشفت وشيك الجدول.",
-    },
     "high_task_load": {
         "verb": "\u0623\u0646\u062c\u0632",
         "headline": "\u0639\u0646\u062f\u0643 {count} \u0645\u0647\u0627\u0645 \u0639\u0627\u062c\u0644\u0629",
@@ -687,19 +653,8 @@ def _as_compute_temporal_context(dash_data):
         time_mode = "evening"
     else:
         time_mode = "day"
-    shift_str = (dash_data or {}).get("shift_today", "")
-    shift_name = shift_str.split()[0] if shift_str else ""
-    shift_hours = {"صباحي": 6, "عصري": 14, "ليلي": 22}
-    shift_start_hour = shift_hours.get(shift_name)
-    hours_to_shift = None
-    if shift_start_hour is not None:
-        shift_time = now.replace(hour=shift_start_hour, minute=0, second=0)
-        if shift_time < now:
-            shift_time += timedelta(days=1)
-        hours_to_shift = (shift_time - now).total_seconds() / 3600
     return {
         "time_mode": time_mode, "hour": hour, "market_open": market_open,
-        "hours_to_shift": round(hours_to_shift, 1) if hours_to_shift is not None else None,
     }
 
 
@@ -758,13 +713,7 @@ def _as_apply_temporal_weight(priority, temporal_ctx):
         elif ptype == "daily_candidate":
             market_boost = 30
 
-    # Shift proximity boost
-    shift_boost = 0
-    h2s = temporal_ctx.get("hours_to_shift")
-    if h2s is not None and h2s <= 2 and domain in ("calendar", "tasks"):
-        shift_boost = 80
-
-    weighted = (score * domain_w * stale_penalty) + deadline_boost + market_boost + shift_boost
+    weighted = (score * domain_w * stale_penalty) + deadline_boost + market_boost
 
     # --- A2d: Smart bucket assignment ---
     if deadline_min is not None and deadline_min <= 15:

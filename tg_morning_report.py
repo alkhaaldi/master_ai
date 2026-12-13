@@ -8,11 +8,6 @@ logger = logging.getLogger("tg_morning")
 HA_URL = os.environ.get("HA_URL", "http://localhost:8123")
 HA_TOKEN = os.environ.get("HA_TOKEN", "")
 
-SHIFT_PATTERN = ["A", "A", "B", "B", "C", "C", "D", "D"]
-SHIFT_NAMES = {"A": "صباحي ☀️", "B": "عصري 🌅", "C": "ليلي 🌙", "D": "إجازة 😎"}
-SHIFT_TIMES = {"A": "7:00-15:00", "B": "15:00-23:00", "C": "23:00-07:00", "D": "إجازة"}
-SHIFT_EPOCH = datetime(2024, 1, 4)
-
 _IMPORTANT_DOMAINS = {"climate.", "light.", "cover.", "lock.", "camera.", "fan."}
 
 
@@ -32,28 +27,6 @@ def _load_entity_names():
 
 def _ar_name(entity_id, friendly_name, names_map):
     return names_map.get(entity_id, friendly_name or entity_id)
-
-
-def _get_shift(date=None):
-    target = date or datetime.now()
-    days_since = (target - SHIFT_EPOCH).days
-    idx = days_since % len(SHIFT_PATTERN)
-    shift = SHIFT_PATTERN[idx]
-    return shift, SHIFT_NAMES[shift]
-
-
-def _get_shift_week():
-    today = datetime.now()
-    days = []
-    weekdays_ar = ["الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
-    for i in range(4):
-        d = today + timedelta(days=i)
-        s, name = _get_shift(d)
-        day_name = weekdays_ar[d.weekday()]
-        prefix = "📌 اليوم" if i == 0 else f"    {day_name}"
-        time_str = SHIFT_TIMES.get(s, "")
-        days.append(f"{prefix}: {name}" + (f" ({time_str})" if s != "D" else ""))
-    return "\n".join(days)
 
 
 async def _get_weather():
@@ -198,7 +171,6 @@ async def build_morning_report() -> str:
     weekdays_ar = ["الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
     day_name = weekdays_ar[now.weekday()]
 
-    shift_code, shift_name = _get_shift()
     hour = now.hour
     if 5 <= hour < 12:
         greeting = "☀️ صباح الخير بو خليفة!"
@@ -210,11 +182,10 @@ async def build_morning_report() -> str:
         greeting = "🌙 السلام عليكم بو خليفة!"
 
     weather = await _get_weather()
-    shift_week = _get_shift_week()
     ha_summary = await _get_ha_summary()
     stocks = await _get_stocks_summary()
 
-    report = f"{greeting}\n📅 {day_name} {date_str}\n\n🌤️ الطقس: {weather}\n\n👷 الوردية:\n{shift_week}\n\n🏠 حالة البيت:\n{ha_summary}"
+    report = f"{greeting}\n📅 {day_name} {date_str}\n\n🌤️ الطقس: {weather}\n\n🏠 حالة البيت:\n{ha_summary}"
 
     # v8: Calendar section
     try:

@@ -84,24 +84,9 @@ async def suggest_morning():
     except: pass
     return None
 
-async def suggest_leaving():
-    h = datetime.now().hour
-    if h < 5 or h > 7: return None
-    if not _rate_ok("leaving"): return None
-    try:
-        from life_work import get_shift_display
-        shift = get_shift_display()
-        if shift and "\u0635\u0628\u0627\u062d" in str(shift):
-            states = await _get_ha_states()
-            on_c = sum(1 for s in states if s["entity_id"].startswith("light.") and s["state"]=="on")
-            if on_c >= 3:
-                return {"type":"leaving","message":f"\U0001f3e0 \u0634\u0641\u062a\u0643 \u0635\u0628\u0627\u062d\u064a \u0648\u0639\u0646\u062f\u0643 {on_c} \u0623\u0646\u0648\u0627\u0631 \u0634\u063a\u0627\u0644\u0629","suggestion":"\u062a\u0628\u064a\u0646\u064a \u0623\u0634\u063a\u0644 \u0645\u0634\u0647\u062f \u0645\u063a\u0627\u062f\u0631\u0629\u061f","action":"scene.mgdr_lbyt"}
-    except: pass
-    return None
-
 async def get_proactive_suggestions():
     suggestions = []
-    for fn in [suggest_lights_off, suggest_ac_off, suggest_covers_close, suggest_morning, suggest_leaving]:
+    for fn in [suggest_lights_off, suggest_ac_off, suggest_covers_close, suggest_morning]:
         try:
             s = await fn()
             if s: suggestions.append(s)

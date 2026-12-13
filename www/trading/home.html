@@ -181,11 +181,6 @@ main{max-width:900px;margin:0 auto;padding:16px 20px 90px}
   <div class="section-hdr">📊 الحالة</div>
   <div class="status-grid">
     <div class="status-chip">
-      <div class="chip-label">الشفت</div>
-      <div class="chip-value" id="s-shift">--</div>
-      <div class="chip-sub" id="s-shift-next">--</div>
-    </div>
-    <div class="status-chip">
       <div class="chip-label">نبض البيت</div>
       <div class="chip-value" id="s-home">--</div>
       <div class="chip-sub" id="s-home-sub">--</div>
@@ -338,8 +333,6 @@ async function load(){
 
   /* ── STATUS GRID ── */
   if(dash){
-    $('s-shift').textContent = dash.shift_today || '--';
-    $('s-shift-next').textContent = 'غداً: ' + (dash.shift_tomorrow||'--');
 
     // Home
     const lights = dash.home_lights_on >=0 ? dash.home_lights_on : '--';

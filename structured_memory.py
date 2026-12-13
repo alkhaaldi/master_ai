@@ -340,6 +340,10 @@ def get_context_for_llm(query: str = "") -> str:
     facts = conn.execute(
         """SELECT category, key, content FROM memories 
            WHERE type='fact' AND active=1 AND confidence >= 0.4
+           AND NOT (
+               (category='work' AND key IN ('shift', 'email', 'colleagues') AND source='seed')
+               OR (category='personal' AND key='name_full' AND content LIKE '%Unit Controller Shift%')
+           )
            ORDER BY confidence DESC, updated_at DESC LIMIT ?""",
         (MAX_FACTS_IN_CONTEXT,)
     ).fetchall()
@@ -520,15 +524,11 @@ def seed_initial():
     seeds = [
         # Personal
         ("fact", "personal", "name", "اسمه سالم (بو خليفة)", "identity,name"),
-        ("fact", "personal", "name_full", "سالم الخالدي — Unit Controller Shift A, Unit 114 Hydrocracker, KNPC MAB Area 8", "identity,work"),
+        ("fact", "personal", "name_full", "سالم الخالدي", "identity,name"),
+        ("fact", "personal", "retired", "سالم تقاعد، ولا يوجد جدول دوام حالي.", "identity,retirement"),
         ("fact", "family", "wife", "زوجته Oana (رومانية)", "family,wife"),
         ("fact", "family", "son", "عنده ولد اسمه عبود (خليفة)", "family,son"),
         ("fact", "family", "mother", "أمه ناهد (أم سالم) — تسكن بالبيت، عندها داشبورد mama-room", "family,mother"),
-        
-        # Work
-        ("fact", "work", "shift", "شفتات: AABBCCDD (صباحي/عصري/ليلي/إجازة)، Epoch=2024-01-04", "work,shift"),
-        ("fact", "work", "email", "إيميل العمل: SKK022@knpc.com / sk.khaledi@knpc.com", "work,email"),
-        ("fact", "work", "colleagues", "زملاء 114: A=سالم, B=خالد العنزي+يوسف الجلاهمة, C=جابر العازمي+طلال الفضلي, D=فواز العتيبي+عيسى المطوع", "work,colleagues"),
         
         # Home
         ("fact", "ha", "system", "Home Assistant على RPi5 @ 192.168.109.123:8123 مع Nabu Casa", "ha,system"),
